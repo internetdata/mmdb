@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.11.3 - 2026-12-14
+
+### Fixes
+
+- Build with Go 1.27.5 ([`50eac6c`](https://github.com/internetdata/mmdb/commit/50eac6c31a4dcd36a0ba0ff4a03ec49b18fca12c))
+- Take maxminddb-golang 2.10.0: refuse corrupt metadata on open ([`cbbd483`](https://github.com/internetdata/mmdb/commit/cbbd4838c5b846618562574b1acd830c19d7fc72))
+
 ## 1.11.2 - 2026-12-07
 
 ### Fixes
