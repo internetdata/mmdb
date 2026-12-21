@@ -1,9 +1,9 @@
-# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/) InternetData `mmdb`
+# [<img src="https://s3.internetdata.io/internetdata-public/brand/mark.svg" alt="InternetData" height="28"/>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=mmdb) InternetData `mmdb`
 
 [![release](https://img.shields.io/github/v/release/internetdata/mmdb)](https://github.com/internetdata/mmdb/releases)
 [![license](https://img.shields.io/github/license/internetdata/mmdb)](LICENSE)
 
-A free command line utility for MMDB files, maintained by [InternetData](https://internetdata.io). It works with any MMDB file, whoever built it, and needs no account or API key.
+A free command line utility for MMDB files, maintained by [InternetData](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=mmdb). It works with any MMDB file, whoever built it, and needs no account or API key.
 
 With it you can:
 
@@ -374,7 +374,7 @@ To download InternetData's own databases, MMDB included, use the [InternetData C
 
 Geolocation, anonymity, ownership, network, service and domain data for any IP address, AS or domain, by API or as databases you download.
 
-[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/)
+[<picture><source media="(prefers-color-scheme: dark)" srcset="https://s3.internetdata.io/internetdata-public/brand/logo-dark.svg"><img src="https://s3.internetdata.io/internetdata-public/brand/logo.svg" alt="InternetData" height="40"/></picture>](https://internetdata.io/?utm_source=readme&utm_medium=referral&utm_campaign=mmdb)
 
 ## License
 
