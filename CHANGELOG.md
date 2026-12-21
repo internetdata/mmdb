@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.11.4 - 2026-12-21
+
+### Fixes
+
+- Take mmdbwriter v2 as of 2026-12-16 ([`d7d7965`](https://github.com/internetdata/mmdb/commit/d7d79658380a3b99671180ba86e97ac598f80c1b))
+
 ## 1.11.3 - 2026-12-14
 
 ### Fixes
