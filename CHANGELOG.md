@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.11.5 - 2026-12-23
+
+### Fixes
+
+- Completion keeps working after an upgrade that moves the binary ([`2587485`](https://github.com/internetdata/mmdb/commit/25874850c7ffc01f7f8997db5335f2468098422f))
+
 ## 1.11.4 - 2026-12-21
 
 ### Fixes
