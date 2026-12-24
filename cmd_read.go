@@ -23,12 +23,13 @@ var predictReadFmts = []string{
 
 var completionsRead = &complete.Command{
 	Flags: map[string]complete.Predictor{
-		"--nocolor":   predict.Nothing,
-		"-h":          predict.Nothing,
-		"--help":      predict.Nothing,
-		"-f":          predict.Set(predictReadFmts),
-		"--format":    predict.Set(predictReadFmts),
-		"--no-header": predict.Nothing,
+		"--nocolor":     predict.Nothing,
+		"-h":            predict.Nothing,
+		"--help":        predict.Nothing,
+		"-f":            predict.Set(predictReadFmts),
+		"--format":      predict.Set(predictReadFmts),
+		"--no-header":   predict.Nothing,
+		"--exit-status": predict.Nothing,
 	},
 }
 
@@ -47,6 +48,10 @@ Options:
       disable colored output.
     --help, -h
       show help.
+    --exit-status
+      exit 3, once everything is looked up, if the mmdb file had no answer for
+      an address, or if an argument is no address, range, CIDR or file.
+      default: false, which exits 0.
 
   Format:
     -f <format>, --format <format>

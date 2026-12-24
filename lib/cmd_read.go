@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -29,12 +30,17 @@ var predictReadFmts = []string{
 // readCacheCap bounds the records read keeps; at the cap it starts over.
 var readCacheCap = 1 << 16
 
+// ErrNoAnswer is CmdRead's error, with ExitStatus set, when it read everything
+// and something it was given had no answer.
+var ErrNoAnswer = errors.New("no answer for an address")
+
 // CmdReadFlags are flags expected by CmdRead.
 type CmdReadFlags struct {
-	Help    bool
-	NoColor bool
-	NoHdr   bool
-	Format  string
+	Help       bool
+	NoColor    bool
+	NoHdr      bool
+	Format     string
+	ExitStatus bool
 }
 
 // Init initializes the common flags available to CmdRead with sensible
@@ -61,6 +67,11 @@ func (f *CmdReadFlags) Init() {
 	pflag.StringVarP(
 		&f.Format,
 		"format", "f", "json",
+		_h,
+	)
+	pflag.BoolVar(
+		&f.ExitStatus,
+		"exit-status", false,
 		_h,
 	)
 }
@@ -121,10 +132,15 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 	input := iputil.ListOpts
 	input.DashStdin = true
 	inputs := slices.Clone(args[:len(args)-1])
+	noAnswer := false
+	var corrupt error
 	for i, arg := range inputs {
 		// A pipe is no file to iputil, which would pass over its name in silence.
 		if arg == "/dev/stdin" {
 			inputs[i] = "-"
+		} else if f.ExitStatus && arg != "-" && !readable(arg) {
+			noAnswer = true
+			fmt.Fprintf(os.Stderr, "err: %s is no address, range, CIDR or file\n", arg)
 		}
 	}
 
@@ -136,8 +152,15 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		result := db.Lookup(addr.Unmap())
 		if result.Found() {
 			rec = cachedReadRecord(cache, result, requiresHdr)
+		} else {
+			rec.err = result.Err()
 		}
 		if !rec.found {
+			noAnswer = true
+			var invalid maxminddb.InvalidDatabaseError
+			if corrupt == nil && errors.As(rec.err, &invalid) {
+				corrupt = fmt.Errorf("couldn't read data for %s: %w", addr, rec.err)
+			}
 			if !requiresHdr {
 				fmt.Fprintf(os.Stderr,
 					"err: couldn't get data for %s\n",
@@ -181,6 +204,7 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 			line = append(line[:0], pretty.Bytes()...)
 		}
 		if !rec.jsonOK {
+			noAnswer = true
 			fmt.Fprintf(os.Stderr,
 				"err: couldn't print data for %s\n",
 				addr.String(),
@@ -203,7 +227,26 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		}
 	}
 
+	// A damaged file is an error, never an address it lacks.
+	if f.ExitStatus && corrupt != nil {
+		return corrupt
+	}
+	if f.ExitStatus && noAnswer {
+		return ErrNoAnswer
+	}
 	return nil
+}
+
+// readable reports whether an argument is an address, a range, a CIDR or a list
+// file. iputil passes over any other in silence.
+func readable(arg string) bool {
+	switch iputil.Classify(arg).Kind {
+	case iputil.KindAddr, iputil.KindRange, iputil.KindPrefix:
+		return true
+	case iputil.KindUnknown:
+		return iputil.FileExists(arg)
+	}
+	return false
 }
 
 // readRecord is what read prints for one record, kept by its offset in the data
@@ -214,6 +257,7 @@ type readRecord struct {
 	vals   []string
 	json   jsonRecord
 	jsonOK bool
+	err    error
 }
 
 func cachedReadRecord(cache map[uintptr]readRecord, result maxminddb.Result, flat bool) readRecord {
@@ -234,7 +278,7 @@ func cachedReadRecord(cache map[uintptr]readRecord, result maxminddb.Result, fla
 func newReadRecord(result maxminddb.Result, flat bool) readRecord {
 	record := make(map[string]any)
 	if err := result.Decode(&record); err != nil || len(record) == 0 {
-		return readRecord{}
+		return readRecord{err: err}
 	}
 	if flat {
 		keys, vals := sortedMapKeysAndVals(mapInterfaceToStr(record))

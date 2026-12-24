@@ -64,6 +64,9 @@ func main() {
 		err = cmdDefault()
 	}
 
+	if errors.Is(err, mmdbLib.ErrNoAnswer) {
+		os.Exit(3)
+	}
 	if err != nil {
 		if !errors.Is(err, mmdbLib.ErrPrinted) {
 			fmt.Fprintf(os.Stderr, "err: %v\n", err)
