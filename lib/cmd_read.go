@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"slices"
 
 	iputil "github.com/mslmio/libgo-iputil"
 
@@ -119,11 +120,18 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 	// pipe the caller leaves open would otherwise hang read before it answers.
 	input := iputil.ListOpts
 	input.DashStdin = true
+	inputs := slices.Clone(args[:len(args)-1])
+	for i, arg := range inputs {
+		// A pipe is no file to iputil, which would pass over its name in silence.
+		if arg == "/dev/stdin" {
+			inputs[i] = "-"
+		}
+	}
 
 	// Streamed rather than collected into a slice first: the arguments accepted
 	// here include CIDRs, and `mmdb read 0.0.0.0/0 db.mmdb` would otherwise try
 	// to hold 4.3 billion addresses before looking up the first one.
-	err = iputil.WalkAddrs(args[:len(args)-1], input, func(addr netip.Addr) error {
+	err = iputil.WalkAddrs(inputs, input, func(addr netip.Addr) error {
 		var rec readRecord
 		result := db.Lookup(addr.Unmap())
 		if result.Found() {

@@ -83,6 +83,7 @@ func TestReadStdin(t *testing.T) {
 		{[]string{"1.1.1.1"}, "1.1.1.1,A\n"},
 		{[]string{list}, "9.9.9.9,C\n"},
 		{[]string{"-"}, "8.8.8.8,B\n"},
+		{[]string{"/dev/stdin"}, "8.8.8.8,B\n"},
 		{[]string{"1.1.1.1", "-", list}, "1.1.1.1,A\n8.8.8.8,B\n9.9.9.9,C\n"},
 	}
 	for _, tc := range tests {
