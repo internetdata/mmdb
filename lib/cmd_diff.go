@@ -69,14 +69,15 @@ func newDiffRecords() *diffRecords {
 	}
 }
 
-// doDiff walks newDb's networks and looks each up in oldDb. Records are only
-// compared when records is not nil.
+// doDiff walks newDb's networks and looks each up in oldDb. With missingOnly, the
+// records it returns are only those of networks oldDb holds nothing for.
 func doDiff(
 	newDb *maxminddb.Reader,
 	newDbStr string,
 	oldDb *maxminddb.Reader,
 	oldDbStr string,
 	records *diffRecords,
+	missingOnly bool,
 ) (map[netip.Prefix]netip.Prefix, map[netip.Prefix]cmdDiffRecord, error) {
 	modifiedSubnets := map[netip.Prefix]netip.Prefix{}
 	modifiedRecords := map[netip.Prefix]cmdDiffRecord{}
@@ -103,7 +104,7 @@ func doDiff(
 			modifiedSubnets[subnetA] = subnetB
 			continue
 		}
-		if records == nil {
+		if missingOnly && lookupResult.Found() {
 			continue
 		}
 
@@ -202,13 +203,19 @@ func CmdDiff(f CmdDiffFlags, args []string, printHelp func()) error {
 	}
 
 	// collect set difference data.
-	ambSn, ambRec, err := doDiff(newDb, newMmdb, oldDb, oldMmdb, newDiffRecords())
+	ambSn, ambRec, err := doDiff(newDb, newMmdb, oldDb, oldMmdb, newDiffRecords(), false)
 	if err != nil {
 		return err
 	}
-	bmaSn, _, err := doDiff(oldDb, oldMmdb, newDb, newMmdb, nil)
+	bmaSn, lostRec, err := doDiff(oldDb, oldMmdb, newDb, newMmdb, newDiffRecords(), true)
 	if err != nil {
 		return err
+	}
+
+	// a walk lists only networks that hold a record, so the new file's never
+	// meets one it lost.
+	for sn, rec := range lostRec {
+		ambRec[sn] = cmdDiffRecord{oldr: rec.newr, newr: rec.oldr}
 	}
 
 	// a split or merged network is found from both files: keep each change
