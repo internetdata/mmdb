@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.12.0 - 2026-12-24
+
+### Breaking changes
+
+- read: with an address or a file given, read standard input only at a "-" ([`ca0a0d3`](https://github.com/internetdata/mmdb/commit/ca0a0d35c05305205ac5ef049a3e938efc9af8cd))
+
 ## 1.11.6 - 2026-12-24
 
 ### Fixes
