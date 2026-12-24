@@ -2,6 +2,16 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.13.0 - 2026-12-24
+
+### Features
+
+- read: add --exit-status, to exit 3 when an address has no answer ([`7bd241a`](https://github.com/internetdata/mmdb/commit/7bd241a4355af5ccb911b3aebf81a23c6a32992c))
+
+### Fixes
+
+- diff: report a network the new file lost, whatever gap it leaves ([`e742b67`](https://github.com/internetdata/mmdb/commit/e742b6766bffcfccbafdea13a7a92e68b7c76d86))
+
 ## 1.12.0 - 2026-12-24
 
 ### Breaking changes

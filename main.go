@@ -15,7 +15,7 @@ import (
 )
 
 // version is the release, set here and checked against the tag at release time.
-var version = "1.12.0"
+var version = "1.13.0"
 
 var progBase = filepath.Base(os.Args[0])
 
