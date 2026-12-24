@@ -141,6 +141,7 @@ func TestExitStatus(t *testing.T) {
 	}
 	copy(b, bytes.Repeat([]byte{0xff}, 8))
 	corrupt := writeFile(t, dir, "corrupt.mmdb", string(b))
+	list := writeFile(t, dir, "list.csv", "ip\n8.8.8.8\n")
 
 	tests := []struct {
 		name   string
@@ -160,6 +161,18 @@ func TestExitStatus(t *testing.T) {
 			1, "", "err: couldn't open mmdb file: "},
 		{"read an address the file lacks", []string{"read", "9.9.9.9", db},
 			0, "", "err: couldn't get data for 9.9.9.9\n"},
+		{"read --exit-status, every address answered",
+			[]string{"read", "--exit-status", "8.8.8.8", "1.0.0.0/31", db}, 0, "{", ""},
+		{"read --exit-status, an address the file lacks",
+			[]string{"read", "--exit-status", "9.9.9.9", "8.8.8.8", db},
+			3, "{", "err: couldn't get data for 9.9.9.9\n"},
+		{"read --exit-status as csv", []string{"read", "--exit-status", "-f", "csv", "8.8.8.8", "9.9.9.9", db},
+			3, "ip,country,network\n8.8.8.8,US,8.8.8.8/32\n", ""},
+		{"read --exit-status, a mistyped address", []string{"read", "--exit-status", "8.8.8.l", db}, 3, "", ""},
+		{"read --exit-status, a list with a header", []string{"read", "--exit-status", list, db}, 0, "{", ""},
+		{"read --exit-status, a missing mmdb file",
+			[]string{"read", "--exit-status", "8.8.8.8", filepath.Join(dir, "no.mmdb")},
+			1, "", "err: couldn't open mmdb file "},
 		{"completion of an unknown shell", []string{"completion", "bogus"},
 			1, "err: bogus is not a valid subcommand\n", ""},
 		{"import with an empty backup suffix", []string{"import", "--csv", "--backup", "", csvPath, db},
@@ -235,6 +248,7 @@ func TestCompletion(t *testing.T) {
 		{"mmdb import --csv --no-", "--no-fields\n--no-network\n"},
 		{"mmdb export --cidr-only --f", "--format\n"},
 		{"mmdb read --nocolor --no-", "--no-header\n"},
+		{"mmdb read --e", "--exit-status\n"},
 	}
 	for _, tc := range tests {
 		stdout, stderr, code := runMainEnv(t, []string{"COMP_LINE=" + tc.line})
