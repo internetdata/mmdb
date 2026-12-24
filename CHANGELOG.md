@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.11.6 - 2026-12-24
+
+### Fixes
+
+- Installing completion again repairs fish, bash and zsh ([`1c86dfd`](https://github.com/internetdata/mmdb/commit/1c86dfd633a3f8592b4a90ebc3b455f0b825639e))
+
 ## 1.11.5 - 2026-12-23
 
 ### Fixes
