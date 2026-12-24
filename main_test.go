@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestMain runs main itself when a test re-runs this binary, so a test sees
@@ -59,6 +60,66 @@ func TestReadListWithByteOrderMark(t *testing.T) {
 	stdout, stderr, code := runMain(t, "read", "-f", "csv", list, db)
 	want := "ip,c,network\n1.1.1.1,A,1.1.1.1/32\n8.8.8.8,B,8.8.8.8/32\n"
 	if code != 0 || stdout != want || stderr != "" {
+		t.Errorf("exit %d, stdout %q, stderr %q; want %q", code, stdout, stderr, want)
+	}
+}
+
+// TestReadStdin pins when read takes standard input: always with no address or
+// file given, and otherwise only at a "-", in its place among the arguments.
+func TestReadStdin(t *testing.T) {
+	dir := t.TempDir()
+	csvPath := writeFile(t, dir, "a.csv", "network,c\n1.1.1.1,A\n8.8.8.8,B\n9.9.9.9,C\n")
+	db := filepath.Join(dir, "a.mmdb")
+	if _, stderr, code := runMain(t, "import", "--csv", "--no-network", csvPath, db); code != 0 {
+		t.Fatalf("import exited %d: %s", code, stderr)
+	}
+	list := writeFile(t, dir, "ips.txt", "9.9.9.9\n")
+
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{nil, "8.8.8.8,B\n"},
+		{[]string{"1.1.1.1"}, "1.1.1.1,A\n"},
+		{[]string{list}, "9.9.9.9,C\n"},
+		{[]string{"-"}, "8.8.8.8,B\n"},
+		{[]string{"1.1.1.1", "-", list}, "1.1.1.1,A\n8.8.8.8,B\n9.9.9.9,C\n"},
+	}
+	for _, tc := range tests {
+		args := append([]string{"read", "-f", "csv", "--no-header"}, append(tc.args, db)...)
+		cmd := mainCmd(t, nil, args...)
+		cmd.Stdin = strings.NewReader("8.8.8.8\n")
+		stdout, stderr, code := runCmd(t, cmd)
+		if code != 0 || stdout != tc.want || stderr != "" {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q; want %q", tc.args, code, stdout, stderr, tc.want)
+		}
+	}
+}
+
+// TestReadLeavesOpenStdin pins that read answers an address while its standard
+// input is a pipe nobody writes to or closes, as a CI step can leave it.
+func TestReadLeavesOpenStdin(t *testing.T) {
+	dir := t.TempDir()
+	csvPath := writeFile(t, dir, "a.csv", "network,c\n1.1.1.1,A\n")
+	db := filepath.Join(dir, "a.mmdb")
+	if _, stderr, code := runMain(t, "import", "--csv", "--no-network", csvPath, db); code != 0 {
+		t.Fatalf("import exited %d: %s", code, stderr)
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+
+	cmd := mainCmd(t, nil, "read", "1.1.1.1", db)
+	cmd.Stdin = r
+	timer := time.AfterFunc(10*time.Second, func() { w.Close() })
+	stdout, stderr, code := runCmd(t, cmd)
+	if !timer.Stop() {
+		t.Error("read waited for standard input to end")
+	}
+	if want := "{\"c\":\"A\",\"ip\":\"1.1.1.1\"}\n"; code != 0 || stdout != want || stderr != "" {
 		t.Errorf("exit %d, stdout %q, stderr %q; want %q", code, stdout, stderr, want)
 	}
 }
@@ -190,16 +251,26 @@ func runMain(t *testing.T, args ...string) (string, string, int) {
 // runMainEnv runs main with env added to the test's environment.
 func runMainEnv(t *testing.T, env []string, args ...string) (string, string, int) {
 	t.Helper()
+	return runCmd(t, mainCmd(t, env, args...))
+}
+
+func mainCmd(t *testing.T, env []string, args ...string) *exec.Cmd {
+	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(self, args...)
 	cmd.Env = append(append(os.Environ(), env...), "MMDB_TEST_RUN_MAIN=1")
+	return cmd
+}
+
+func runCmd(t *testing.T, cmd *exec.Cmd) (string, string, int) {
+	t.Helper()
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err = cmd.Run()
+	err := cmd.Run()
 	var exitErr *exec.ExitError
 	if errors.As(err, &exitErr) {
 		return stdout.String(), stderr.String(), exitErr.ExitCode()

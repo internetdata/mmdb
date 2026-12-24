@@ -115,10 +115,15 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 	var line []byte
 	var pretty bytes.Buffer
 
+	// With an address or a file given, standard input is read only at a "-": a
+	// pipe the caller leaves open would otherwise hang read before it answers.
+	input := iputil.ListOpts
+	input.DashStdin = true
+
 	// Streamed rather than collected into a slice first: the arguments accepted
 	// here include CIDRs, and `mmdb read 0.0.0.0/0 db.mmdb` would otherwise try
 	// to hold 4.3 billion addresses before looking up the first one.
-	err = iputil.WalkAddrs(args[:len(args)-1], iputil.ListOpts, func(addr netip.Addr) error {
+	err = iputil.WalkAddrs(args[:len(args)-1], input, func(addr netip.Addr) error {
 		var rec readRecord
 		result := db.Lookup(addr.Unmap())
 		if result.Found() {

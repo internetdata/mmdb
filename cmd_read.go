@@ -34,7 +34,12 @@ var completionsRead = &complete.Command{
 
 func printHelpRead() {
 	fmt.Printf(
-		`Usage: %s read [<opts>] <ip | ip-range | cidr | filepath> <mmdb>
+		`Usage: %s read [<opts>] <ip | ip-range | cidr | filepath | -> <mmdb>
+
+Description:
+  Look up addresses in an mmdb file. With none on the command line, they are
+  read from standard input. With any, standard input is read only where one of
+  them is "-".
 
 Options:
   General:
