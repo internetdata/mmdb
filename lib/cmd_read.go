@@ -134,7 +134,8 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 	input.DashStdin = true
 	inputs := slices.Clone(args[:len(args)-1])
 	noAnswer := false
-	var corrupt error
+	unprinted := false
+	var failed error
 	for i, arg := range inputs {
 		// A pipe is no file to iputil, which would pass over its name in silence.
 		if arg == "/dev/stdin" {
@@ -159,8 +160,10 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		if !rec.found {
 			noAnswer = true
 			var invalid maxminddb.InvalidDatabaseError
-			if corrupt == nil && errors.As(rec.err, &invalid) {
-				corrupt = fmt.Errorf("couldn't read data for %s: %w", addr, rec.err)
+			// Any other error on an address with no record is only the file lacking it,
+			// as an IPv4 file lacks every IPv6 address.
+			if failed == nil && (errors.As(rec.err, &invalid) || (result.Found() && rec.err != nil)) {
+				failed = fmt.Errorf("couldn't read data for %s: %w", addr, rec.err)
 			}
 			if !requiresHdr {
 				fmt.Fprintf(os.Stderr,
@@ -192,6 +195,7 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 					"err: couldn't print %s for %s\n",
 					strings.Join(rec.unprintable, ", "), addr.String(),
 				)
+				unprinted = true
 			}
 			row = appendInHeaderOrder(append(row[:0], addr.String()), hdrKeys, rec)
 			if err := wr.Write(row); err != nil {
@@ -211,7 +215,9 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 			line = append(line[:0], pretty.Bytes()...)
 		}
 		if rec.err != nil {
-			noAnswer = true
+			if failed == nil {
+				failed = fmt.Errorf("couldn't print data for %s: %w", addr, rec.err)
+			}
 			fmt.Fprintf(os.Stderr,
 				"err: couldn't print data for %s\n",
 				addr.String(),
@@ -234,9 +240,12 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		}
 	}
 
-	// A damaged file is an error, never an address it lacks.
-	if f.ExitStatus && corrupt != nil {
-		return corrupt
+	// A damaged file, or a record read can't show, is an error, never an address it lacks.
+	if f.ExitStatus && failed != nil {
+		return failed
+	}
+	if f.ExitStatus && unprinted {
+		return ErrPrinted
 	}
 	if f.ExitStatus && noAnswer {
 		return ErrNoAnswer

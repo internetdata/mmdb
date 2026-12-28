@@ -150,9 +150,11 @@ func TestExitStatus(t *testing.T) {
 	corrupt := writeFile(t, dir, "corrupt.mmdb", string(b))
 	list := writeFile(t, dir, "list.csv", "ip\n8.8.8.8\n")
 	nan := mmdbtype.Float32(math.NaN())
-	nanDB := writeRecord(t, dir, "nan.mmdb", mmdbtype.Map{"a": mmdbtype.String("x"), "f": nan})
-	nested := writeRecord(t, dir, "nested.mmdb",
+	strDB := writeRecords(t, dir, "str.mmdb", mmdbtype.String("x"))
+	nanDB := writeRecords(t, dir, "nan.mmdb", mmdbtype.Map{"a": mmdbtype.String("x"), "f": nan})
+	nested := writeRecords(t, dir, "nested.mmdb",
 		mmdbtype.Map{"a": mmdbtype.String("x"), "f": nan, "l": mmdbtype.Slice{nan}})
+	both := writeRecords(t, dir, "both.mmdb", mmdbtype.Map{"l": mmdbtype.Slice{nan}}, mmdbtype.String("x"))
 
 	tests := []struct {
 		name   string
@@ -185,10 +187,27 @@ func TestExitStatus(t *testing.T) {
 			1, "", "err: couldn't get data for 8.8.8.8\nerr: couldn't read data for 8.8.8.8: "},
 		{"read, a corrupt mmdb file", []string{"read", "8.8.8.8", badData},
 			0, "", "err: couldn't get data for 8.8.8.8\n"},
+		{"read --exit-status, a record that is no map", []string{"read", "--exit-status", "8.8.8.8", strDB},
+			1, "", "err: couldn't get data for 8.8.8.8\nerr: couldn't read data for 8.8.8.8: "},
+		{"read --exit-status, a record that is no map, as csv",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.8.8", strDB},
+			1, "", "err: couldn't read data for 8.8.8.8: "},
+		{"read --exit-status, a record that is no map beside a missing address",
+			[]string{"read", "--exit-status", "9.9.9.9", "8.8.8.8", strDB},
+			1, "", "err: couldn't get data for 9.9.9.9\nerr: couldn't get data for 8.8.8.8\n"},
+		{"read --exit-status, a NaN", []string{"read", "--exit-status", "8.8.8.8", nanDB},
+			1, "", "err: couldn't print data for 8.8.8.8\n" +
+				"err: couldn't print data for 8.8.8.8: json: unsupported value: NaN\n"},
 		{"read, a NaN", []string{"read", "8.8.8.8", nanDB},
 			0, "", "err: couldn't print data for 8.8.8.8\n"},
 		{"read --exit-status, a NaN as csv", []string{"read", "--exit-status", "-f", "csv", "8.8.8.8", nanDB},
 			0, "ip,a,f\n8.8.8.8,x,NaN\n", ""},
+		{"read --exit-status, a nested NaN as csv",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.8.8", nested},
+			1, "ip,a,f,l\n8.8.8.8,x,NaN,\n", "err: couldn't print l for 8.8.8.8\n"},
+		{"read --exit-status, a nested NaN before a record that is no map",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.8.8", "8.8.9.8", both},
+			1, "ip,l\n8.8.8.8,\n", "err: couldn't print l for 8.8.8.8\nerr: couldn't read data for 8.8.9.8: "},
 		{"read, a nested NaN as tsv", []string{"read", "-f", "tsv", "8.8.8.8", nested},
 			0, "ip\ta\tf\tl\n8.8.8.8\tx\tNaN\t\n", "err: couldn't print l for 8.8.8.8\n"},
 		{"read --exit-status, an IPv6 address in an IPv4 file",
@@ -324,16 +343,19 @@ func runCmd(t *testing.T, cmd *exec.Cmd) (string, string, int) {
 	return stdout.String(), stderr.String(), 0
 }
 
-// writeRecord writes an IPv4 mmdb file holding one record, at 8.8.8.0/24, of a
-// kind import can't build.
-func writeRecord(t *testing.T, dir, name string, record mmdbtype.DataType) string {
+// writeRecords writes an IPv4 mmdb file holding records of a kind import can't
+// build, at 8.8.8.0/24, 8.8.9.0/24 and so on.
+func writeRecords(t *testing.T, dir, name string, records ...mmdbtype.DataType) string {
 	t.Helper()
 	tree, err := mmdbwriter.New(mmdbwriter.Options{IPVersion: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tree.Insert(netip.MustParsePrefix("8.8.8.0/24"), record); err != nil {
-		t.Fatal(err)
+	for i, record := range records {
+		prefix := netip.PrefixFrom(netip.AddrFrom4([4]byte{8, 8, byte(8 + i), 0}), 24)
+		if err := tree.Insert(prefix, record); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var b bytes.Buffer
 	if _, err := tree.WriteTo(&b); err != nil {
