@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.14.0 - 2026-12-28
+
+### Features
+
+- read: name an argument it can't use, without --exit-status too ([`4afba76`](https://github.com/internetdata/mmdb/commit/4afba76a4bfecb1be3167066750d62e48a33ac89))
+
 ## 1.13.1 - 2026-12-28
 
 ### Fixes
