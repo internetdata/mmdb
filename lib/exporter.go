@@ -5,6 +5,8 @@ package lib
 import (
 	"fmt"
 	"net/netip"
+	"os"
+	"strings"
 
 	"github.com/oschwald/maxminddb-golang/v2"
 )
@@ -26,6 +28,14 @@ func exportNetworks(db *maxminddb.Reader, exp exporter) error {
 		}
 	}
 	return exp.Flush()
+}
+
+// warnUnprintable names the columns of a network's row that are empty because
+// their values have no text form.
+func warnUnprintable(prefix netip.Prefix, keys []string) {
+	if len(keys) > 0 {
+		fmt.Fprintf(os.Stderr, "warn: couldn't print %s for %s\n", strings.Join(keys, ", "), prefix)
+	}
 }
 
 // rangeStr renders a network for the range column. A single address is written

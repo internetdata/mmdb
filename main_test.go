@@ -3,12 +3,17 @@ package main
 import (
 	"bytes"
 	"errors"
+	"math"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/maxmind/mmdbwriter/v2"
+	"github.com/maxmind/mmdbwriter/v2/mmdbtype"
 )
 
 // TestMain runs main itself when a test re-runs this binary, so a test sees
@@ -144,6 +149,10 @@ func TestExitStatus(t *testing.T) {
 	copy(b, bytes.Repeat([]byte{0xff}, 8))
 	corrupt := writeFile(t, dir, "corrupt.mmdb", string(b))
 	list := writeFile(t, dir, "list.csv", "ip\n8.8.8.8\n")
+	nan := mmdbtype.Float32(math.NaN())
+	nanDB := writeRecord(t, dir, "nan.mmdb", mmdbtype.Map{"a": mmdbtype.String("x"), "f": nan})
+	nested := writeRecord(t, dir, "nested.mmdb",
+		mmdbtype.Map{"a": mmdbtype.String("x"), "f": nan, "l": mmdbtype.Slice{nan}})
 
 	tests := []struct {
 		name   string
@@ -176,6 +185,19 @@ func TestExitStatus(t *testing.T) {
 			1, "", "err: couldn't get data for 8.8.8.8\nerr: couldn't read data for 8.8.8.8: "},
 		{"read, a corrupt mmdb file", []string{"read", "8.8.8.8", badData},
 			0, "", "err: couldn't get data for 8.8.8.8\n"},
+		{"read, a NaN", []string{"read", "8.8.8.8", nanDB},
+			0, "", "err: couldn't print data for 8.8.8.8\n"},
+		{"read --exit-status, a NaN as csv", []string{"read", "--exit-status", "-f", "csv", "8.8.8.8", nanDB},
+			0, "ip,a,f\n8.8.8.8,x,NaN\n", ""},
+		{"read, a nested NaN as tsv", []string{"read", "-f", "tsv", "8.8.8.8", nested},
+			0, "ip\ta\tf\tl\n8.8.8.8\tx\tNaN\t\n", "err: couldn't print l for 8.8.8.8\n"},
+		{"read --exit-status, an IPv6 address in an IPv4 file",
+			[]string{"read", "--exit-status", "2001:db8::1", nanDB},
+			3, "", "err: couldn't get data for 2001:db8::1\n"},
+		{"export a nested NaN as csv", []string{"export", "-f", "csv", nested},
+			0, "range,a,f,l\n8.8.8.0/24,x,NaN,\n", "warn: couldn't print l for 8.8.8.0/24\n"},
+		{"export a nested NaN as tsv", []string{"export", "-f", "tsv", nested},
+			0, "range\ta\tf\tl\n8.8.8.0/24\tx\tNaN\t\n", "warn: couldn't print l for 8.8.8.0/24\n"},
 		{"read --exit-status, a list with a header", []string{"read", "--exit-status", list, db}, 0, "{", ""},
 		{"read --exit-status, a missing mmdb file",
 			[]string{"read", "--exit-status", "8.8.8.8", filepath.Join(dir, "no.mmdb")},
@@ -300,6 +322,24 @@ func runCmd(t *testing.T, cmd *exec.Cmd) (string, string, int) {
 		t.Fatal(err)
 	}
 	return stdout.String(), stderr.String(), 0
+}
+
+// writeRecord writes an IPv4 mmdb file holding one record, at 8.8.8.0/24, of a
+// kind import can't build.
+func writeRecord(t *testing.T, dir, name string, record mmdbtype.DataType) string {
+	t.Helper()
+	tree, err := mmdbwriter.New(mmdbwriter.Options{IPVersion: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Insert(netip.MustParsePrefix("8.8.8.0/24"), record); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if _, err := tree.WriteTo(&b); err != nil {
+		t.Fatal(err)
+	}
+	return writeFile(t, dir, name, b.String())
 }
 
 func writeFile(t *testing.T, dir, name, content string) string {

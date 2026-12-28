@@ -13,7 +13,7 @@ import (
 // csvExporter exports records in CSV format.
 type csvExporter struct {
 	wr       *csv.Writer
-	cache    map[uintptr]map[string]string
+	cache    map[uintptr]flatRecord
 	hdrKeys  []string
 	noHdr    bool
 	cidrOnly bool
@@ -22,7 +22,7 @@ type csvExporter struct {
 func newCSVExporter(w io.Writer, noHdr bool, cidrOnly bool) *csvExporter {
 	return &csvExporter{
 		wr:       csv.NewWriter(w),
-		cache:    make(map[uintptr]map[string]string),
+		cache:    make(map[uintptr]flatRecord),
 		noHdr:    noHdr,
 		cidrOnly: cidrOnly,
 	}
@@ -32,21 +32,20 @@ func (e *csvExporter) WriteRecord(result maxminddb.Result) error {
 	offset := result.Offset()
 	prefix := result.Prefix()
 
-	var recordStr map[string]string
-	if cached, ok := e.cache[offset]; ok {
-		recordStr = cached
-	} else {
+	flat, ok := e.cache[offset]
+	if !ok {
 		record := make(map[string]any)
 		if err := result.Decode(&record); err != nil {
 			return fmt.Errorf("failed to decode record: %w", err)
 		}
-		recordStr = mapInterfaceToStr(record)
-		e.cache[offset] = recordStr
+		flat = flattenRecord(record)
+		e.cache[offset] = flat
 	}
+	warnUnprintable(prefix, flat.unprintable)
 
 	// Write header on first record.
 	if e.hdrKeys == nil {
-		e.hdrKeys = sortedMapKeys(recordStr)
+		e.hdrKeys = sortedMapKeys(flat.vals)
 		if !e.noHdr {
 			hdr := append([]string{"range"}, e.hdrKeys...)
 			if err := e.wr.Write(hdr); err != nil {
@@ -58,7 +57,7 @@ func (e *csvExporter) WriteRecord(result maxminddb.Result) error {
 	// Build values in header key order.
 	vals := make([]string, len(e.hdrKeys))
 	for i, k := range e.hdrKeys {
-		vals[i] = recordStr[k]
+		vals[i] = flat.vals[k]
 	}
 
 	line := append([]string{rangeStr(prefix, e.cidrOnly)}, vals...)

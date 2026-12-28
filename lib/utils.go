@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"sort"
 	"strconv"
@@ -44,25 +45,43 @@ func longestStrInStringSlice(s []string) string {
 	return *longest
 }
 
-func mapInterfaceToStr(m map[string]interface{}) map[string]string {
-	retVal := make(map[string]string)
+// flatRecord is a record as CSV and TSV columns. unprintable names, sorted, the
+// keys whose value has no text form, such as a list holding a NaN: each is
+// empty in vals.
+type flatRecord struct {
+	vals        map[string]string
+	unprintable []string
+}
+
+func flattenRecord(m map[string]any) flatRecord {
+	rec := flatRecord{vals: make(map[string]string, len(m))}
 	for key, value := range m {
-		switch v := value.(type) {
-		case int:
-			retVal[key] = strconv.Itoa(v)
-		case float64:
-			retVal[key] = fmt.Sprintf("%f", v)
-		case string:
-			retVal[key] = v
-		default:
-			outJson, err := json.Marshal(v)
-			if err != nil {
-				return nil
-			}
-			retVal[key] = string(outJson)
+		str, err := columnStr(value)
+		if err != nil {
+			rec.unprintable = append(rec.unprintable, key)
 		}
+		rec.vals[key] = str
 	}
-	return retVal
+	sort.Strings(rec.unprintable)
+	return rec
+}
+
+func columnStr(value any) (string, error) {
+	switch v := value.(type) {
+	case int:
+		return strconv.Itoa(v), nil
+	case float64:
+		return fmt.Sprintf("%f", v), nil
+	case float32:
+		// JSON, which prints every other float32, has no NaN or infinity.
+		if f := float64(v); math.IsNaN(f) || math.IsInf(f, 0) {
+			return fmt.Sprintf("%f", f), nil
+		}
+	case string:
+		return v, nil
+	}
+	outJson, err := json.Marshal(value)
+	return string(outJson), err
 }
 
 func findSectionSeparator(mmdbFile string, sep string) (int64, error) {

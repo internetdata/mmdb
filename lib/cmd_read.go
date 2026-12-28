@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"slices"
+	"strings"
 
 	iputil "github.com/mslmio/libgo-iputil"
 
@@ -186,6 +187,12 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		}
 
 		if requiresHdr {
+			if len(rec.unprintable) > 0 {
+				fmt.Fprintf(os.Stderr,
+					"err: couldn't print %s for %s\n",
+					strings.Join(rec.unprintable, ", "), addr.String(),
+				)
+			}
 			row = appendInHeaderOrder(append(row[:0], addr.String()), hdrKeys, rec)
 			if err := wr.Write(row); err != nil {
 				return fmt.Errorf("failed to write line %v: %w", row, err)
@@ -193,17 +200,17 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 			return nil
 		}
 
-		if rec.jsonOK {
+		if rec.err == nil {
 			line = append(line[:0], rec.json.line[:rec.json.cut]...)
 			line = addr.AppendTo(line)
 			line = append(line, rec.json.line[rec.json.cut:]...)
 		}
-		if rec.jsonOK && f.Format == "json-pretty" {
+		if rec.err == nil && f.Format == "json-pretty" {
 			pretty.Reset()
-			rec.jsonOK = json.Indent(&pretty, line, "", "  ") == nil
+			rec.err = json.Indent(&pretty, line, "", "  ")
 			line = append(line[:0], pretty.Bytes()...)
 		}
-		if !rec.jsonOK {
+		if rec.err != nil {
 			noAnswer = true
 			fmt.Fprintf(os.Stderr,
 				"err: couldn't print data for %s\n",
@@ -252,12 +259,12 @@ func readable(arg string) bool {
 // readRecord is what read prints for one record, kept by its offset in the data
 // section, since a long list of addresses shares far fewer records.
 type readRecord struct {
-	found  bool
-	keys   []string
-	vals   []string
-	json   jsonRecord
-	jsonOK bool
-	err    error
+	found       bool
+	keys        []string
+	vals        []string
+	unprintable []string
+	json        jsonRecord
+	err         error
 }
 
 func cachedReadRecord(cache map[uintptr]readRecord, result maxminddb.Result, flat bool) readRecord {
@@ -281,11 +288,12 @@ func newReadRecord(result maxminddb.Result, flat bool) readRecord {
 		return readRecord{err: err}
 	}
 	if flat {
-		keys, vals := sortedMapKeysAndVals(mapInterfaceToStr(record))
-		return readRecord{found: true, keys: keys, vals: vals}
+		rec := flattenRecord(record)
+		keys, vals := sortedMapKeysAndVals(rec.vals)
+		return readRecord{found: true, keys: keys, vals: vals, unprintable: rec.unprintable}
 	}
 	encoded, err := encodeJSONRecord(record, "ip")
-	return readRecord{found: true, json: encoded, jsonOK: err == nil}
+	return readRecord{found: true, json: encoded, err: err}
 }
 
 // appendInHeaderOrder appends rec's values under the header's keys, empty for a key rec lacks.
