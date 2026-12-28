@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.13.1 - 2026-12-28
+
+### Fixes
+
+- read --exit-status: exit 1 for a record it found but can't show ([`fa11b50`](https://github.com/internetdata/mmdb/commit/fa11b5072442a153a14af77836216281a91b2982))
+- As CSV or TSV, keep a record's other columns beside a NaN ([`55e7b50`](https://github.com/internetdata/mmdb/commit/55e7b508524ff33c9e40f81447d4a40248521199))
+- Take maxminddb-golang 2.10.1: bound the walk of a malicious file ([`c2f25d3`](https://github.com/internetdata/mmdb/commit/c2f25d3c6250c9f20d1ec7f9b6bce166230ecb7a))
+- Take mmdbwriter v2 as of 2026-12-21 ([`0b94bcc`](https://github.com/internetdata/mmdb/commit/0b94bcccd66773e18f765557efa099230701f42d))
+
 ## 1.13.0 - 2026-12-24
 
 ### Features
