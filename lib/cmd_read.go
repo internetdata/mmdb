@@ -140,7 +140,7 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		// A pipe is no file to iputil, which would pass over its name in silence.
 		if arg == "/dev/stdin" {
 			inputs[i] = "-"
-		} else if f.ExitStatus && arg != "-" && !readable(arg) {
+		} else if arg != "-" && !readable(arg) {
 			noAnswer = true
 			fmt.Fprintf(os.Stderr, "err: %s is no address, range, CIDR or file\n", arg)
 		}
