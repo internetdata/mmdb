@@ -8,7 +8,7 @@ require (
 	github.com/maxmind/mmdbwriter/v2 v2.0.0-20261221211312-c98dbafab4af
 	github.com/mslmio/libgo-complete v1.0.5
 	github.com/mslmio/libgo-iputil v1.2.0
-	github.com/oschwald/maxminddb-golang/v2 v2.10.0
+	github.com/oschwald/maxminddb-golang/v2 v2.10.1
 	github.com/spf13/pflag v1.1.0
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb
 )
