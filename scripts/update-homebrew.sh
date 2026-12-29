@@ -53,7 +53,7 @@ if git diff --cached --quiet ; then
     echo "==> Formula already at ${VSN}; nothing to do."
     exit 0
 fi
-git -c user.name="internetdata-bot" -c user.email="support@internetdata.io" \
+git -c user.name="internetdata-bot[bot]" -c user.email="375082444+internetdata-bot[bot]@users.noreply.github.com" \
     commit -qm "mmdb ${VSN}"
 git push -q origin HEAD
 echo "==> ${REPO} updated to ${VSN}"
