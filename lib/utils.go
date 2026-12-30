@@ -66,6 +66,25 @@ func flattenRecord(m map[string]any) flatRecord {
 	return rec
 }
 
+// unprintableColumns returns the keys in unprintable that appear in hdrKeys.
+// Both slices must be sorted.
+func unprintableColumns(hdrKeys, unprintable []string) []string {
+	if len(unprintable) == 0 || len(hdrKeys) == 0 {
+		return nil
+	}
+	var cols []string
+	j := 0
+	for _, k := range unprintable {
+		for j < len(hdrKeys) && hdrKeys[j] < k {
+			j++
+		}
+		if j < len(hdrKeys) && hdrKeys[j] == k {
+			cols = append(cols, k)
+		}
+	}
+	return cols
+}
+
 func columnStr(value any) (string, error) {
 	switch v := value.(type) {
 	case int:

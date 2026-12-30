@@ -190,10 +190,10 @@ func CmdRead(f CmdReadFlags, args []string, printHelp func()) error {
 		}
 
 		if requiresHdr {
-			if len(rec.unprintable) > 0 {
+			if cols := unprintableColumns(hdrKeys, rec.unprintable); len(cols) > 0 {
 				fmt.Fprintf(os.Stderr,
 					"err: couldn't print %s for %s\n",
-					strings.Join(rec.unprintable, ", "), addr.String(),
+					strings.Join(cols, ", "), addr.String(),
 				)
 				unprinted = true
 			}

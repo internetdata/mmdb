@@ -41,7 +41,6 @@ func (e *csvExporter) WriteRecord(result maxminddb.Result) error {
 		flat = flattenRecord(record)
 		e.cache[offset] = flat
 	}
-	warnUnprintable(prefix, flat.unprintable)
 
 	// Write header on first record.
 	if e.hdrKeys == nil {
@@ -53,6 +52,7 @@ func (e *csvExporter) WriteRecord(result maxminddb.Result) error {
 			}
 		}
 	}
+	warnUnprintable(prefix, e.hdrKeys, flat.unprintable)
 
 	// Build values in header key order.
 	vals := make([]string, len(e.hdrKeys))

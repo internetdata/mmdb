@@ -248,6 +248,120 @@ func TestExitStatus(t *testing.T) {
 	}
 }
 
+// TestUnprintableOutsideColumns pins that CSV and TSV read and export report
+// and fail on unprintable values only when those keys are among the output's
+// columns, named by the first record.
+func TestUnprintableOutsideColumns(t *testing.T) {
+	dir := t.TempDir()
+	nan := mmdbtype.Float32(math.NaN())
+
+	// 8.8.8.0/24 sets the columns to "a"; 8.8.9.0/24 carries an unprintable "l"
+	// outside them.
+	dropped := writeRecords(t, dir, "dropped.mmdb",
+		mmdbtype.Map{"a": mmdbtype.String("x")},
+		mmdbtype.Map{"a": mmdbtype.String("y"), "l": mmdbtype.Slice{nan}},
+	)
+	// 8.8.8.0/24 sets the columns to "a,b"; 8.8.9.0/24 has unprintable "b" (in
+	// the columns) and "l" (outside them).
+	mixed := writeRecords(t, dir, "mixed.mmdb",
+		mmdbtype.Map{"a": mmdbtype.String("x"), "b": mmdbtype.String("z")},
+		mmdbtype.Map{"a": mmdbtype.String("y"), "b": mmdbtype.Slice{nan}, "l": mmdbtype.Slice{nan}},
+	)
+	// 8.8.8.0/24 is an empty map, so export has only the range column.
+	emptyFirst := writeRecords(t, dir, "empty-first.mmdb",
+		mmdbtype.Map{},
+		mmdbtype.Map{"l": mmdbtype.Slice{nan}},
+	)
+
+	tests := []struct {
+		name   string
+		args   []string
+		code   int
+		stdout string
+		stderr string
+	}{
+		{
+			"read --exit-status csv drops unprintable field outside columns",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.8.8", "8.8.9.8", "8.8.9.9", dropped},
+			0, "ip,a\n8.8.8.8,x\n8.8.9.8,y\n8.8.9.9,y\n", "",
+		},
+		{
+			"read --exit-status tsv drops unprintable field outside columns",
+			[]string{"read", "--exit-status", "-f", "tsv", "8.8.8.8", "8.8.9.8", dropped},
+			0, "ip\ta\n8.8.8.8\tx\n8.8.9.8\ty\n", "",
+		},
+		{
+			"read --exit-status csv --no-header drops unprintable field outside columns",
+			[]string{"read", "--exit-status", "-f", "csv", "--no-header", "8.8.8.8", "8.8.9.8", dropped},
+			0, "8.8.8.8,x\n8.8.9.8,y\n", "",
+		},
+		{
+			"read csv without --exit-status drops unprintable field outside columns",
+			[]string{"read", "-f", "csv", "8.8.8.8", "8.8.9.8", dropped},
+			0, "ip,a\n8.8.8.8,x\n8.8.9.8,y\n", "",
+		},
+		{
+			"read --exit-status csv reports unprintable field when first record defines it",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.9.8", "8.8.8.8", dropped},
+			1, "ip,a,l\n8.8.9.8,y,\n8.8.8.8,x,\n", "err: couldn't print l for 8.8.9.8\n",
+		},
+		{
+			"read --exit-status csv reports only unprintable fields in columns",
+			[]string{"read", "--exit-status", "-f", "csv", "8.8.8.8", "8.8.9.8", mixed},
+			1, "ip,a,b\n8.8.8.8,x,z\n8.8.9.8,y,\n", "err: couldn't print b for 8.8.9.8\n",
+		},
+		{
+			"read tsv reports only unprintable fields in columns",
+			[]string{"read", "-f", "tsv", "8.8.8.8", "8.8.9.8", mixed},
+			0, "ip\ta\tb\n8.8.8.8\tx\tz\n8.8.9.8\ty\t\n", "err: couldn't print b for 8.8.9.8\n",
+		},
+		{
+			"export csv ignores unprintable field outside columns",
+			[]string{"export", "-f", "csv", dropped},
+			0, "range,a\n8.8.8.0/24,x\n8.8.9.0/24,y\n", "",
+		},
+		{
+			"export tsv ignores unprintable field outside columns",
+			[]string{"export", "-f", "tsv", dropped},
+			0, "range\ta\n8.8.8.0/24\tx\n8.8.9.0/24\ty\n", "",
+		},
+		{
+			"export csv warns only for unprintable fields in columns",
+			[]string{"export", "-f", "csv", mixed},
+			0, "range,a,b\n8.8.8.0/24,x,z\n8.8.9.0/24,y,\n", "warn: couldn't print b for 8.8.9.0/24\n",
+		},
+		{
+			"export tsv warns only for unprintable fields in columns",
+			[]string{"export", "-f", "tsv", mixed},
+			0, "range\ta\tb\n8.8.8.0/24\tx\tz\n8.8.9.0/24\ty\t\n", "warn: couldn't print b for 8.8.9.0/24\n",
+		},
+		{
+			"export csv ignores unprintable field when first record has no keys",
+			[]string{"export", "-f", "csv", emptyFirst},
+			0, "range\n8.8.8.0/24\n8.8.9.0/24\n", "",
+		},
+		{
+			"export tsv ignores unprintable field when first record has no keys",
+			[]string{"export", "-f", "tsv", emptyFirst},
+			0, "range\n8.8.8.0/24\n8.8.9.0/24\n", "",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			stdout, stderr, code := runMain(t, tc.args...)
+			if code != tc.code {
+				t.Errorf("exit %d, want %d; stderr: %q", code, tc.code, stderr)
+			}
+			if stdout != tc.stdout {
+				t.Errorf("stdout %q, want %q", stdout, tc.stdout)
+			}
+			if stderr != tc.stderr {
+				t.Errorf("stderr %q, want %q", stderr, tc.stderr)
+			}
+		})
+	}
+}
+
 // TestFlagError pins that a bad flag prints the error and where the help is,
 // with exit 2, in place of pflag's list of every flag before the error.
 func TestFlagError(t *testing.T) {

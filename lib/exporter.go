@@ -32,9 +32,9 @@ func exportNetworks(db *maxminddb.Reader, exp exporter) error {
 
 // warnUnprintable names the columns of a network's row that are empty because
 // their values have no text form.
-func warnUnprintable(prefix netip.Prefix, keys []string) {
-	if len(keys) > 0 {
-		fmt.Fprintf(os.Stderr, "warn: couldn't print %s for %s\n", strings.Join(keys, ", "), prefix)
+func warnUnprintable(prefix netip.Prefix, hdrKeys, unprintable []string) {
+	if cols := unprintableColumns(hdrKeys, unprintable); len(cols) > 0 {
+		fmt.Fprintf(os.Stderr, "warn: couldn't print %s for %s\n", strings.Join(cols, ", "), prefix)
 	}
 }
 
