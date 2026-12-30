@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.14.1 - 2026-12-30
+
+### Fixes
+
+- Ignore unprintable fields outside CSV and TSV columns ([`2da5338`](https://github.com/internetdata/mmdb/commit/2da533897c75a858dd375d7dffe3090147c2f88d))
+
 ## 1.14.0 - 2026-12-28
 
 ### Features
