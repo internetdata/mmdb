@@ -51,6 +51,83 @@ func TestHelpFlag(t *testing.T) {
 	}
 }
 
+func TestExportPreservesExistingFiles(t *testing.T) {
+	const previous = "previous export\n"
+	const exported = "range,country\n8.8.8.0/24,US\n"
+	tests := []struct {
+		name, input, format, wantError, wantOutput string
+		outFlag                                    bool
+	}{
+		{"missing input", "missing.mmdb", "", "couldn't open mmdb file", previous, true},
+		{"invalid database", "bad.mmdb", "", "couldn't open mmdb file", previous, false},
+		{"invalid format", "source.mmdb", "xml", "format must be", previous, false},
+		{"valid export", "source.mmdb", "", "", exported, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeRecords(t, dir, "source.mmdb", mmdbtype.Map{"country": mmdbtype.String("US")})
+			writeFile(t, dir, "bad.mmdb", "not a database")
+			out := writeFile(t, dir, "out.csv", previous)
+			in := filepath.Join(dir, tc.input)
+			args := []string{"export"}
+			if tc.format != "" {
+				args = append(args, "--format", tc.format)
+			}
+			if tc.outFlag {
+				args = append(args, "--out", out, in)
+			} else {
+				args = append(args, in, out)
+			}
+			_, stderr, code := runMain(t, args...)
+			if tc.wantError == "" {
+				if code != 0 || stderr != "" {
+					t.Errorf("exit %d, stderr %q; want success", code, stderr)
+				}
+			} else if code != 1 || !strings.Contains(stderr, tc.wantError) {
+				t.Errorf("exit %d, stderr %q; want exit 1 with %q", code, stderr, tc.wantError)
+			}
+			if got, err := os.ReadFile(out); err != nil || string(got) != tc.wantOutput {
+				t.Errorf("output is %q (%v); want %q", got, err, tc.wantOutput)
+			}
+		})
+	}
+}
+
+func TestExportRejectsInputAsOutput(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		link func(string, string) error
+	}{
+		{"same path", nil},
+		{"symbolic link", os.Symlink},
+		{"hard link", os.Link},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			in := writeRecords(t, dir, "source.mmdb", mmdbtype.Map{"country": mmdbtype.String("US")})
+			before, err := os.ReadFile(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out := in
+			if tc.link != nil {
+				out = filepath.Join(dir, "alias.mmdb")
+				if err := tc.link(in, out); err != nil {
+					t.Skip(err)
+				}
+			}
+			_, stderr, code := runMain(t, "export", in, out)
+			if code != 1 || !strings.Contains(stderr, "output must be a different file than the input") {
+				t.Errorf("exit %d, stderr %q; want exit 1 explaining the same file", code, stderr)
+			}
+			if after, err := os.ReadFile(in); err != nil || !bytes.Equal(after, before) {
+				t.Errorf("input changed from %d to %d bytes (%v)", len(before), len(after), err)
+			}
+		})
+	}
+}
+
 // TestReadListWithByteOrderMark pins that a list starting with a UTF-8 byte
 // order mark, as Excel's CSV UTF-8 export writes, keeps its first address.
 func TestReadListWithByteOrderMark(t *testing.T) {

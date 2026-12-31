@@ -66,22 +66,9 @@ func CmdExport(f CmdExportFlags, args []string, printHelp func()) error {
 		return errors.New("input mmdb file required as first argument")
 	}
 
-	// prepare output file.
-	var outFile *os.File
-	if f.Out == "" && len(args) < 2 {
-		outFile = os.Stdout
-	} else {
-		// either flag or argument is defined.
-		if f.Out == "" {
-			f.Out = args[1]
-		}
-
-		var err error
-		outFile, err = os.Create(f.Out)
-		if err != nil {
-			return fmt.Errorf("could not create %v: %w", f.Out, err)
-		}
-		defer outFile.Close()
+	writeFile := f.Out != "" || len(args) >= 2
+	if f.Out == "" && writeFile {
+		f.Out = args[1]
 	}
 
 	// infer format from extension if not specified.
@@ -96,13 +83,34 @@ func CmdExport(f CmdExportFlags, args []string, printHelp func()) error {
 			f.Format = "csv"
 		}
 	}
+	switch f.Format {
+	case "csv", "tsv", "json":
+	default:
+		return errors.New("format must be \"csv\" or \"tsv\" or \"json\"")
+	}
 
-	// open tree.
+	// Open the input before creating or truncating an output file.
 	db, err := maxminddb.Open(args[0])
 	if err != nil {
 		return fmt.Errorf("couldn't open mmdb file: %w", err)
 	}
 	defer db.Close()
+
+	outFile := os.Stdout
+	if writeFile {
+		inStat, err := os.Stat(args[0])
+		if err != nil {
+			return fmt.Errorf("couldn't stat mmdb file: %w", err)
+		}
+		if outStat, err := os.Stat(f.Out); err == nil && os.SameFile(inStat, outStat) {
+			return errors.New("output must be a different file than the input")
+		}
+		outFile, err = os.Create(f.Out)
+		if err != nil {
+			return fmt.Errorf("could not create %v: %w", f.Out, err)
+		}
+		defer outFile.Close()
+	}
 
 	var exp exporter
 	switch f.Format {
@@ -112,8 +120,6 @@ func CmdExport(f CmdExportFlags, args []string, printHelp func()) error {
 		exp = newTSVExporter(outFile, f.NoHdr, f.CidrOnly)
 	case "json":
 		exp = newJSONExporter(outFile)
-	default:
-		return errors.New("format must be \"csv\" or \"tsv\" or \"json\"")
 	}
 
 	return exportNetworks(db, exp)
