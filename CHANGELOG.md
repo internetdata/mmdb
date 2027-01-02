@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. 1.0.0, the first release, is described by the commits up to its tag.
 
+## 1.14.2 - 2027-01-02
+
+### Fixes
+
+- export: check input and format before creating the output file ([`9d71db8`](https://github.com/internetdata/mmdb/commit/9d71db8bc62c01e23bdacbd1aa6e24d705556fde))
+
 ## 1.14.1 - 2026-12-30
 
 ### Fixes
